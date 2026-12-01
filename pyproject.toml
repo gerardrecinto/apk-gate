@@ -1,0 +1,12 @@
+[project]
+name = "apk-gate"
+version = "0.1.0"
+description = "Fail a build when an APK breaks release rules: 16 KB native alignment, manifest flags, size, dex limit, signing."
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[project.scripts]
+apk-gate = "apkgate.cli:main"
+
+[tool.setuptools]
+packages = ["apkgate"]

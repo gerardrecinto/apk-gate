@@ -1,0 +1,39 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s tests -t . -v
+      - name: Gate the good APK
+        run: python -m apkgate check fixtures/out/good.apk --policy gate.toml
+      - name: The bad APK must fail
+        run: |
+          if python -m apkgate check fixtures/out/bad.apk --policy gate.toml; then echo "bad.apk passed"; exit 1; fi
+  rebuild-fixtures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: sudo apt-get install -y lld
+      - name: Build both APKs from source with the Android build-tools
+        run: |
+          export ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}
+          python scripts/build_fixtures.py
+      - name: The rebuilt APKs get the same verdicts
+        run: |
+          python -m apkgate check fixtures/out/good.apk --policy gate.toml
+          if python -m apkgate check fixtures/out/bad.apk --policy gate.toml; then exit 1; fi

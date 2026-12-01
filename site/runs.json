@@ -1,0 +1,12 @@
+{
+ "good": {
+  "cmd": "apk-gate check good.apk --policy gate.toml",
+  "out": "good.apk  111 KB  com.example.demo  target 35  signed v1+v2+v3\n  native lib/arm64-v8a/libdemo.so  align 0x4000  offset 16384\n  dex methods 7\nPASS\n",
+  "exit": 0
+ },
+ "bad": {
+  "cmd": "apk-gate check bad.apk --policy gate.toml",
+  "out": "bad.apk  63 KB  com.example.demo  target 28  signed v1+v2+v3\n  native lib/arm64-v8a/libdemo.so  align 0x1000  offset 4096\n  dex methods 7\n  FAIL  native-16kb: lib/arm64-v8a/libdemo.so: ELF segment alignment 0x1000, needs 0x4000\n  FAIL  debuggable: android:debuggable is true\n  FAIL  cleartext: usesCleartextTraffic is true\n  FAIL  target-sdk: targetSdkVersion 28, policy needs 35\n  FAIL  permissions: denied permissions: READ_CONTACTS, READ_SMS\nFAIL (5)\n",
+  "exit": 1
+ }
+}

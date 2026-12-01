@@ -1,0 +1,13 @@
+# Policy for apk-gate. Every key is optional.
+min_target_sdk = 35
+max_size_mb = 50
+max_growth_pct = 5
+allow_cleartext = false
+require_signature = ["v2"]
+deny_permissions = [
+  "android.permission.READ_SMS",
+  "android.permission.SEND_SMS",
+  "android.permission.READ_CONTACTS",
+  "android.permission.READ_CALL_LOG",
+  "android.permission.RECORD_AUDIO",
+]

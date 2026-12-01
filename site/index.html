@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>apk-gate: fail the build before a bad APK ships</title>
+<meta name="description" content="Checks an Android APK for 16 KB native alignment, debuggable builds, target SDK, denied permissions, size, dex limit and signing. Python standard library only." />
+<link rel="canonical" href="https://gerardrecinto.github.io/apk-gate/" />
+<meta property="og:title" content="apk-gate" />
+<meta property="og:description" content="Fail the build before a bad APK ships. 16 KB native alignment, manifest flags, size, dex limit, signing." />
+<meta property="og:url" content="https://gerardrecinto.github.io/apk-gate/" />
+<meta property="og:type" content="website" />
+<meta name="theme-color" content="#0b0f0d" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0f0d'/%3E%3Cpath d='M9 17l5 5 9-12' fill='none' stroke='%233ddc84' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<style>
+:root{--bg:#0b0f0d;--panel:#111815;--line:#1f2b25;--text:#dbe7e0;--mute:#8aa196;--green:#3ddc84;--red:#ff6b6b;--amber:#f5c451;color-scheme:dark}
+@media (prefers-color-scheme:light){:root{--bg:#f6faf7;--panel:#fff;--line:#d6e3db;--text:#14221b;--mute:#4f6a5c;--green:#0a8f4a;--red:#c62828;--amber:#8a6200;color-scheme:light}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(60rem 30rem at 15% -10%,rgba(61,220,132,.13),transparent 60%),radial-gradient(40rem 25rem at 100% 10%,rgba(80,140,255,.08),transparent 60%)}
+a{color:var(--green)}
+.wrap{max-width:62rem;margin:0 auto;padding:0 1.25rem}
+nav{display:flex;justify-content:space-between;align-items:center;padding:1rem 0;font:600 .9rem ui-monospace,SFMono-Regular,Menlo,monospace}
+nav a{color:var(--text);text-decoration:none;margin-left:1.2rem}
+nav .brand{color:var(--green);margin:0}
+h1{font-size:clamp(2.2rem,6vw,3.8rem);line-height:1.05;letter-spacing:-.03em;margin:3rem 0 1rem}
+h1 em{font-style:normal;color:var(--green)}
+h2{font-size:1.6rem;letter-spacing:-.02em;margin:0 0 .5rem}
+.lead{font-size:1.2rem;color:var(--mute);max-width:40rem}
+.cta{display:flex;gap:.75rem;flex-wrap:wrap;margin:1.5rem 0 0}
+.btn{display:inline-block;padding:.65rem 1.1rem;border-radius:.6rem;font-weight:700;text-decoration:none;border:1px solid var(--line);color:var(--text)}
+.btn.p{background:var(--green);color:#04170d;border-color:var(--green)}
+section{padding:3.5rem 0 0}
+.grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));margin-top:1.25rem}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:.9rem;padding:1.1rem}
+.card h3{margin:0 0 .3rem;font:700 .95rem ui-monospace,Menlo,monospace;color:var(--green)}
+.card p{margin:0;color:var(--mute);font-size:.95rem}
+.term{background:#050806;color:#cfe8da;border:1px solid var(--line);border-radius:.9rem;overflow:hidden}
+.term header{display:flex;gap:.4rem;align-items:center;padding:.6rem .9rem;border-bottom:1px solid #16201b;font:.8rem ui-monospace,Menlo,monospace;color:#7d958a}
+.term header i{width:.65rem;height:.65rem;border-radius:50%;background:#2a3a32;display:inline-block}
+.term pre{margin:0;padding:1rem;overflow:auto;font:.85rem/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;min-height:11rem}
+.tabs{display:flex;gap:.5rem;margin-bottom:.75rem}
+.tabs button{font:600 .85rem ui-monospace,Menlo,monospace;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:.5rem;padding:.4rem .8rem;cursor:pointer}
+.tabs button[aria-selected=true]{border-color:var(--green);color:var(--green)}
+.f{color:#ff8a8a}.p{color:#5be39a}
+.drop{border:2px dashed var(--line);border-radius:.9rem;padding:2rem;text-align:center;background:var(--panel);transition:border-color .15s}
+.drop.on{border-color:var(--green)}
+.drop p{margin:.3rem 0;color:var(--mute)}
+#result{margin-top:1rem}
+.row{display:flex;justify-content:space-between;gap:1rem;padding:.55rem .8rem;border:1px solid var(--line);border-radius:.6rem;margin-top:.5rem;background:var(--panel);font:.88rem ui-monospace,Menlo,monospace}
+.ok{color:var(--green)}.no{color:var(--red)}
+code{font:.9em ui-monospace,Menlo,monospace;background:var(--panel);border:1px solid var(--line);padding:.1rem .35rem;border-radius:.3rem}
+pre.code{background:var(--panel);border:1px solid var(--line);border-radius:.7rem;padding:1rem;overflow:auto;font:.85rem/1.55 ui-monospace,Menlo,monospace}
+footer{margin:4rem 0 2rem;padding-top:1.5rem;border-top:1px solid var(--line);color:var(--mute);font-size:.9rem}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Main"><a class="brand" href="./">apk-gate</a><span><a href="#try">Try it</a><a href="#checks">Checks</a><a href="#use">Use</a><a href="https://github.com/gerardrecinto/apk-gate">GitHub</a></span></nav>
+
+<header>
+<h1>Fail the build before a <em>bad APK</em> ships.</h1>
+<p class="lead">A small command line gate for Android release builds. It reads the APK itself, so it catches what the source never shows: native libraries that break on 16 KB page devices, debuggable manifests, missing signatures, size creep.</p>
+<div class="cta"><a class="btn p" href="#try">Check an APK in your browser</a><a class="btn" href="https://github.com/gerardrecinto/apk-gate">View source</a></div>
+</header>
+
+<section id="demo" aria-labelledby="demo-h">
+<h2 id="demo-h">Real output from two real APKs</h2>
+<p class="lead" style="font-size:1rem">Both APKs are built from source with the Android build-tools (aapt2, d8, lld, apksigner) in <code>scripts/build_fixtures.py</code>. The only difference is how they were built.</p>
+<div class="tabs" role="tablist"><button role="tab" id="t-good" aria-selected="true">good.apk</button><button role="tab" id="t-bad" aria-selected="false">bad.apk</button></div>
+<div class="term"><header><i></i><i></i><i></i><span id="cmd">apk-gate check good.apk --policy gate.toml</span></header><pre id="out" aria-live="polite">loading...</pre></div>
+</section>
+
+<section id="try" aria-labelledby="try-h">
+<h2 id="try-h">Try it on your own APK</h2>
+<p class="lead" style="font-size:1rem">Runs in this tab. The file never leaves your machine. It checks native alignment, dex method counts, size and signing. The full manifest checks are in the command line tool.</p>
+<div class="drop" id="drop"><p><strong>Drop an .apk here</strong></p><p>or <label style="color:var(--green);cursor:pointer;text-decoration:underline">choose a file<input id="file" type="file" accept=".apk" hidden></label></p><p>Try <a href="good.apk" download>good.apk</a> or <a href="bad.apk" download>bad.apk</a></p></div>
+<div id="result" aria-live="polite"></div>
+</section>
+
+<section id="checks" aria-labelledby="c-h">
+<h2 id="c-h">What it checks</h2>
+<div class="grid">
+<div class="card"><h3>native-16kb</h3><p>Every 64-bit <code>.so</code> has ELF segments aligned to 16 KB, and stored libraries start on a 16 KB boundary in the zip. Android 15 devices can run with 16 KB pages.</p></div>
+<div class="card"><h3>debuggable</h3><p>Reads the binary <code>AndroidManifest.xml</code> directly. No aapt needed.</p></div>
+<div class="card"><h3>target-sdk</h3><p>Fails when <code>targetSdkVersion</code> is below your policy.</p></div>
+<div class="card"><h3>permissions</h3><p>Fails on permissions you deny, such as <code>READ_SMS</code>.</p></div>
+<div class="card"><h3>cleartext</h3><p>Fails on <code>usesCleartextTraffic</code> unless you allow it.</p></div>
+<div class="card"><h3>dex-limit</h3><p>Reads the method count from each dex header and fails over 65,536.</p></div>
+<div class="card"><h3>size</h3><p>Total size budget, plus <code>diff</code> to fail a pull request that grows the APK too much.</p></div>
+<div class="card"><h3>signing</h3><p>Detects v1 signature files and the v2, v3 and v3.1 signing blocks. It detects them. It does not verify them. Use <code>apksigner verify</code> for that.</p></div>
+</div>
+</section>
+
+<section id="use" aria-labelledby="u-h">
+<h2 id="u-h">Use it</h2>
+<pre class="code">git clone https://github.com/gerardrecinto/apk-gate
+cd apk-gate
+python3 -m apkgate check fixtures/out/bad.apk --policy gate.toml   # exit 1
+python3 -m apkgate diff old.apk new.apk --policy gate.toml          # fails on size growth</pre>
+<p>Python 3.11 or newer, no packages to install. In CI, the exit code is the gate.</p>
+</section>
+
+<footer>MIT licensed. Built by <a href="https://github.com/gerardrecinto">Gerard Recinto</a>. The fixtures are tiny demo apps, so the sizes shown are not a claim about any real app.</footer>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+let runs;
+fetch('runs.json').then(r=>r.json()).then(j=>{runs=j;show('good')});
+function show(k){
+  for(const n of ['good','bad']) $('#t-'+n).setAttribute('aria-selected',n===k);
+  $('#cmd').textContent=runs[k].cmd;
+  const out=$('#out'); out.textContent='';
+  runs[k].out.split('\n').forEach(l=>{
+    const s=document.createElement('span'); s.textContent=l+'\n';
+    if(/^\s*FAIL/.test(l)) s.className='f'; if(/^PASS/.test(l)) s.className='p'; out.appendChild(s);
+  });
+  const x=document.createElement('span'); x.textContent='exit code '+runs[k].exit; x.style.color='#7d958a'; out.appendChild(x);
+}
+$('#t-good').onclick=()=>runs&&show('good'); $('#t-bad').onclick=()=>runs&&show('bad');
+
+const u16=(d,o)=>d.getUint16(o,true),u32=(d,o)=>d.getUint32(o,true);
+async function inflate(bytes){
+  const s=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+async function analyze(buf){
+  const d=new DataView(buf); let e=buf.byteLength-22;
+  while(e>=0&&u32(d,e)!==0x06054b50) e--;
+  if(e<0) throw new Error('Not a zip file');
+  let n=u16(d,e+10), p=u32(d,e+16), libs=[], dex=[], cats={dex:0,native:0,other:0};
+  const dec=new TextDecoder();
+  for(let i=0;i<n;i++){
+    const method=u16(d,p+10), csize=u32(d,p+20), usize=u32(d,p+24), nl=u16(d,p+28), el=u16(d,p+30), cl=u16(d,p+32), lho=u32(d,p+42);
+    const name=dec.decode(new Uint8Array(buf,p+46,nl));
+    const dataOff=lho+30+u16(d,lho+26)+u16(d,lho+28);
+    p+=46+nl+el+cl;
+    const raw=()=>new Uint8Array(buf,dataOff,csize);
+    if(name.endsWith('.dex')){cats.dex+=csize; const b=method?await inflate(raw()):raw(); dex.push({name,m:new DataView(b.buffer,b.byteOffset).getUint32(88,true)});}
+    else if(/^lib\/[^/]+\/.+\.so$/.test(name)){
+      cats.native+=csize; const b=method?await inflate(raw()):raw(); const v=new DataView(b.buffer,b.byteOffset);
+      let al=null; if(b[0]===0x7f&&b[1]===0x45&&b[4]===2){const po=Number(v.getBigUint64(32,true)),sz=v.getUint16(54,true),c=v.getUint16(56,true);al=Infinity;
+        for(let k=0;k<c;k++){const o=po+k*sz; if(v.getUint32(o,true)===1) al=Math.min(al,Number(v.getBigUint64(o+48,true)));}}
+      libs.push({name,abi:name.split('/')[1],stored:method===0,off:dataOff,al});
+    } else cats.other+=csize;
+  }
+  const u8=new Uint8Array(buf); const magic=new TextEncoder().encode('APK Sig Block 42'); let sig=[];
+  outer: for(let i=u8.length-16;i>8;i--){ for(let j=0;j<16;j++) if(u8[i+j]!==magic[j]) continue outer;
+    const s2=Number(d.getBigUint64(i-8,true)); let q=i+16-s2-8+8;
+    while(q<i-8){const L=Number(d.getBigUint64(q,true)),id=d.getUint32(q+8,true); if(id===0x7109871a)sig.push('v2'); if(id===0xf05368c0)sig.push('v3'); if(id===0x1b93ad61)sig.push('v3.1'); q+=8+L;} break;}
+  return {size:buf.byteLength,libs,dex,cats,sig};
+}
+function row(ok,label,detail){const r=document.createElement('div'); r.className='row';
+  const a=document.createElement('span'); a.textContent=(ok?'PASS  ':'FAIL  ')+label; a.className=ok?'ok':'no';
+  const b=document.createElement('span'); b.textContent=detail; b.style.color='var(--mute)'; b.style.textAlign='right'; r.append(a,b); return r;}
+function render(r,name){
+  const out=$('#result'); out.textContent='';
+  const t=document.createElement('p'); t.textContent=name+'  '+(r.size/1024).toFixed(0)+' KB'; out.appendChild(t);
+  const bad64=r.libs.filter(l=>['arm64-v8a','x86_64','riscv64'].includes(l.abi)&&l.al!==null&&(l.al<16384||(l.stored&&l.off%16384)));
+  out.appendChild(row(!bad64.length,'native-16kb',r.libs.length?(bad64.length?bad64.map(l=>l.name.split('/').pop()+' align '+l.al).join(', '):r.libs.length+' native libs ok'):'no native libs'));
+  const methods=r.dex.reduce((a,b)=>a+b.m,0);
+  out.appendChild(row(r.dex.every(d=>d.m<=65536),'dex-limit',methods+' methods in '+r.dex.length+' dex'));
+  out.appendChild(row(r.size<=50*1048576,'size',(r.size/1048576).toFixed(2)+' MB of 50 MB'));
+  out.appendChild(row(r.sig.includes('v2')||r.sig.includes('v3'),'signing',r.sig.join(' + ')||'no v2/v3 block found'));
+}
+async function handle(f){
+  if(!f) return; const out=$('#result'); out.textContent='Reading...';
+  try{render(await analyze(await f.arrayBuffer()),f.name)}catch(e){out.textContent='Could not read that file: '+e.message}
+}
+const drop=$('#drop');
+$('#file').onchange=e=>handle(e.target.files[0]);
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('on')}; drop.ondragleave=()=>drop.classList.remove('on');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('on');handle(e.dataTransfer.files[0])};
+</script>
+</body>
+</html>
