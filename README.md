@@ -52,7 +52,6 @@ The two APKs in `fixtures/out` are built from source by `scripts/build_fixtures.
 
 - Signing is detected, not verified. Use `apksigner verify` for that.
 - The manifest parser covers the attributes above, not every Android resource type. App bundles (.aab) are not read.
-- The fixtures are tiny demo apps, so their sizes say nothing about a real app.
 - The browser page skips the manifest checks.
 
 MIT license.
